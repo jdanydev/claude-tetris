@@ -40,10 +40,24 @@ const overlayTitle = document.getElementById('overlay-title');
 const overlayScore = document.getElementById('overlay-score');
 const restartBtn = document.getElementById('restart-btn');
 const themeToggle = document.getElementById('theme-toggle');
+const startBtn = document.getElementById('start-btn');
+const nameForm = document.getElementById('name-form');
+const nameInput = document.getElementById('player-name');
+const recordsPanel = document.getElementById('records');
+const recordsBody = document.getElementById('records-body');
+const recordsBest = document.getElementById('records-best');
+const resetRecordsBtn = document.getElementById('reset-records-btn');
+
+const RECORDS_KEY = 'tetris.records';
+const STATS_KEY = 'tetris.stats';
+const NAME_KEY = 'tetris.lastName';
+const MAX_RECORDS = 5;
 
 let gridColor = '#22222e';
 
 let board, current, next, score, lines, level, paused, gameOver, lastTime, dropAccum, dropInterval, animId;
+// started: false hasta pulsar Jugar en la pantalla de inicio; combo = bloqueos seguidos que limpian líneas
+let started = false, combo = 0, maxCombo = 0;
 
 function createBoard() {
   return Array.from({ length: ROWS }, () => new Array(COLS).fill(0));
@@ -113,6 +127,7 @@ function clearLines() {
     dropInterval = Math.max(100, 1000 - (level - 1) * 90);
     updateHUD();
   }
+  return cleared;
 }
 
 function ghostY() {
@@ -140,7 +155,12 @@ function softDrop() {
 
 function lockPiece() {
   merge();
-  clearLines();
+  if (clearLines()) {
+    combo++;
+    maxCombo = Math.max(maxCombo, combo);
+  } else {
+    combo = 0;
+  }
   spawn();
 }
 
@@ -226,7 +246,21 @@ function endGame() {
   cancelAnimationFrame(animId);
   overlayTitle.textContent = 'GAME OVER';
   overlayScore.textContent = `Puntuación: ${score.toLocaleString()}`;
-  overlay.classList.remove('hidden');
+  updateStats();
+  startBtn.classList.add('hidden');
+  restartBtn.classList.remove('hidden');
+  renderRecords(-1);
+  recordsPanel.classList.remove('hidden');
+  if (qualifies(score)) {
+    nameInput.value = localStorage.getItem(NAME_KEY) || '';
+    nameForm.classList.remove('hidden');
+    overlay.classList.remove('hidden');
+    nameInput.focus();
+    nameInput.select();
+  } else {
+    nameForm.classList.add('hidden');
+    overlay.classList.remove('hidden');
+  }
 }
 
 function togglePause() {
@@ -239,6 +273,10 @@ function togglePause() {
     cancelAnimationFrame(animId);
     overlayTitle.textContent = 'PAUSA';
     overlayScore.textContent = '';
+    startBtn.classList.add('hidden');
+    nameForm.classList.add('hidden');
+    recordsPanel.classList.add('hidden');
+    restartBtn.classList.remove('hidden');
     overlay.classList.remove('hidden');
   }
 }
@@ -266,6 +304,9 @@ function init() {
   level = 1;
   paused = false;
   gameOver = false;
+  started = true;
+  combo = 0;
+  maxCombo = 0;
   dropInterval = 1000;
   dropAccum = 0;
   lastTime = performance.now();
@@ -278,6 +319,12 @@ function init() {
 }
 
 document.addEventListener('keydown', e => {
+  // escribiendo el nombre del record: el juego no reacciona
+  if (e.target instanceof HTMLInputElement) return;
+  if (!started) {
+    if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); init(); }
+    return;
+  }
   if (e.code === 'KeyP') { togglePause(); return; }
   if (paused || gameOver) return;
   switch (e.code) {
@@ -302,7 +349,117 @@ document.addEventListener('keydown', e => {
   updateHUD();
 });
 
-restartBtn.addEventListener('click', init);
+restartBtn.addEventListener('click', () => { restartBtn.blur(); init(); });
+
+// ---- Records locales (localStorage) ----
+function readJSON(key, fallback) {
+  try {
+    const v = JSON.parse(localStorage.getItem(key));
+    return v ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeJSON(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* almacenamiento no disponible */ }
+}
+
+function loadRecords() {
+  const list = readJSON(RECORDS_KEY, []);
+  return Array.isArray(list)
+    ? list.filter(r => r && typeof r.score === 'number').slice(0, MAX_RECORDS)
+    : [];
+}
+
+function loadStats() {
+  const s = readJSON(STATS_KEY, {});
+  return { bestCombo: Number(s.bestCombo) || 0, maxLines: Number(s.maxLines) || 0 };
+}
+
+function qualifies(value) {
+  const list = loadRecords();
+  return value > 0 && (list.length < MAX_RECORDS || value > list[list.length - 1].score);
+}
+
+// mejor combo y líneas máximas se guardan siempre al terminar, entre o no en el top
+function updateStats() {
+  const s = loadStats();
+  writeJSON(STATS_KEY, {
+    bestCombo: Math.max(s.bestCombo, maxCombo),
+    maxLines: Math.max(s.maxLines, lines),
+  });
+}
+
+function saveRecord() {
+  const name = nameInput.value.trim().slice(0, 12) || 'Jugador';
+  try { localStorage.setItem(NAME_KEY, name); } catch { /* ignorar */ }
+  const entry = { name, score, lines, combo: maxCombo, date: new Date().toISOString() };
+  const list = loadRecords();
+  list.push(entry);
+  list.sort((a, b) => b.score - a.score);
+  const top = list.slice(0, MAX_RECORDS);
+  writeJSON(RECORDS_KEY, top);
+  nameForm.classList.add('hidden');
+  renderRecords(top.indexOf(entry));
+}
+
+// highlight: índice de la fila recién guardada (-1 = ninguna). Nombres vía textContent.
+function renderRecords(highlight) {
+  const list = loadRecords();
+  recordsBody.replaceChildren();
+  if (!list.length) {
+    const tr = document.createElement('tr');
+    const td = document.createElement('td');
+    td.colSpan = 6;
+    td.className = 'records-empty';
+    td.textContent = 'Sin records todavía';
+    tr.appendChild(td);
+    recordsBody.appendChild(tr);
+  }
+  list.forEach((r, i) => {
+    const tr = document.createElement('tr');
+    if (i === highlight) tr.className = 'records-new';
+    const d = new Date(r.date);
+    const date = isNaN(d) ? '-' : d.toLocaleDateString('es', { day: '2-digit', month: '2-digit' });
+    for (const text of [i + 1, r.name, r.score.toLocaleString(), r.lines ?? 0, r.combo ?? 0, date]) {
+      const td = document.createElement('td');
+      td.textContent = String(text);
+      tr.appendChild(td);
+    }
+    recordsBody.appendChild(tr);
+  });
+  const s = loadStats();
+  recordsBest.textContent = `Mejor combo: ${s.bestCombo} · Líneas máx.: ${s.maxLines}`;
+}
+
+function showStartScreen() {
+  overlayTitle.textContent = 'TETRIS';
+  overlayScore.textContent = '';
+  restartBtn.classList.add('hidden');
+  nameForm.classList.add('hidden');
+  startBtn.classList.remove('hidden');
+  recordsPanel.classList.remove('hidden');
+  renderRecords(-1);
+  overlay.classList.remove('hidden');
+}
+
+startBtn.addEventListener('click', () => { startBtn.blur(); init(); });
+
+nameForm.addEventListener('submit', e => {
+  e.preventDefault();
+  saveRecord();
+});
+
+resetRecordsBtn.addEventListener('click', () => {
+  resetRecordsBtn.blur();
+  if (!confirm('¿Borrar todos los records?')) return;
+  try {
+    localStorage.removeItem(RECORDS_KEY);
+    localStorage.removeItem(STATS_KEY);
+  } catch { /* ignorar */ }
+  renderRecords(-1);
+});
 
 // Tema: oscuro por defecto; el color de la rejilla se cachea al cambiar de tema
 function applyTheme(theme) {
@@ -322,4 +479,4 @@ themeToggle.addEventListener('click', () => {
 
 applyTheme('dark');
 
-init();
+showStartScreen();
