@@ -27,7 +27,7 @@ Key conventions that span multiple functions:
 - **`collide(shape, ox, oy)`** is the single source of truth for legality (walls, floor, locked cells; cells above row 0 are allowed). Movement, rotation, ghost projection (`ghostY`), drops, and game-over detection all go through it.
 - **Piece lifecycle:** `lockPiece()` → `merge()` → `clearLines()` (updates lines/score/level/speed) → `spawn()` (promotes `next` to `current`; if it immediately collides → `endGame()`).
 - **Game loop:** `loop(ts)` via `requestAnimationFrame` accumulates `dropAccum` and applies gravity once it exceeds `dropInterval`, then redraws everything each frame. Pause and game over stop the loop with `cancelAnimationFrame(animId)`; resuming resets `lastTime` and calls `loop` again.
-- **Scoring/speed:** `LINE_SCORES[cleared] * level`; soft drop +1 per row, hard drop +2 per row; `level = floor(lines / 10) + 1`; `dropInterval = max(100, 1000 - (level - 1) * 90)`.
+- **Scoring/speed:** `LINE_SCORES[cleared] * level`; soft drop +1 per row, hard drop +2 per row; `level = max(gameStartLevel, floor(lines / 10) + 1)`; `dropInterval = speedForLevel(level)` = `max(100, 1000 - (level - 1) * 90)`.
 
 ## Coupled values
 
@@ -36,3 +36,5 @@ Key conventions that span multiple functions:
 - `game.js` grabs DOM elements by id (`board`, `next-canvas`, `score`, `lines`, `level`, `overlay`, `overlay-title`, `overlay-score`, `restart-btn`); renaming any id in `index.html` requires updating `game.js`.
 - Theming: colors in `style.css` are CSS variables in `:root` (dark, default) overridden by `[data-theme="light"]`. `game.js` `applyTheme()` sets `document.documentElement.dataset.theme`, caches `--grid` into `gridColor` for `drawGrid()`, and redraws; the `theme-toggle` button id is also referenced by `game.js`. New colors should be added as variables for both themes.
 - The overlay is shown/hidden by toggling the `hidden` class defined in `style.css`.
+- Pause menu: `#pause-menu` (inside the overlay) holds `resume-btn`, `pause-restart-btn`, `controls-btn`/`pause-controls` and `start-level-select`; inner elements use the `hidden` attribute (`showPauseMenu()` swaps it with `#restart-btn`, which is only shown on game over). `P`/`Escape` call `togglePause()`; the keydown handler ignores game keys while `paused || gameOver`, and resume/`init()` blur the focused element so Space/arrows don't hit menu controls.
+- Start level: `startLevel` (menu choice, persisted in `localStorage` key `tetris-start-level`) is copied to `gameStartLevel` in `init()`; `clearLines()` uses `level = max(gameStartLevel, floor(lines / 10) + 1)` and `speedForLevel()` for `dropInterval`.
