@@ -17,6 +17,7 @@
   --danger: #e57373;
   --on-accent: #0f0f17;
   --shadow: rgba(0, 0, 0, 0.6);
+  --select-bg: #1a1a25;
 }
 
 [data-theme="light"] {
@@ -37,6 +38,7 @@
   --danger: #d32f2f;
   --on-accent: #ffffff;
   --shadow: rgba(0, 0, 0, 0.15);
+  --select-bg: #ffffff;
 }
 
 *, *::before, *::after {
@@ -225,4 +227,22 @@ kbd {
 
 .theme-toggle:hover {
   border-color: var(--accent);
+}
+
+/* ---- Selector de skin ---- */
+.skin-select {
+  background: var(--select-bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 4px 6px;
+  font-size: 12px;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.skin-select:hover,
+.skin-select:focus {
+  border-color: var(--accent);
+  outline: none;
 }
