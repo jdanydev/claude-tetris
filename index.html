@@ -57,6 +57,7 @@
       <div class="overlay-box">
         <p id="overlay-title">GAME OVER</p>
         <p id="overlay-score"></p>
+        <button id="start-btn" class="hidden" type="button">Jugar</button>
         <button id="restart-btn">Reiniciar</button>
 
         <div id="pause-menu" class="pause-menu" hidden>
@@ -75,6 +76,24 @@
             <select id="start-level-select"></select>
           </label>
           <p class="start-level-hint">Se aplica en la próxima partida</p>
+        </div>
+        <form id="name-form" class="name-form hidden" autocomplete="off">
+          <label for="player-name">¡Nuevo record! Tu nombre:</label>
+          <div class="name-row">
+            <input id="player-name" type="text" maxlength="12" placeholder="Jugador" />
+            <button id="save-score-btn" type="submit">Guardar</button>
+          </div>
+        </form>
+        <div id="records" class="records hidden">
+          <span class="label">RECORDS</span>
+          <table class="records-table">
+            <thead>
+              <tr><th>#</th><th>Nombre</th><th>Puntos</th><th>Líneas</th><th>Combo</th><th>Fecha</th></tr>
+            </thead>
+            <tbody id="records-body"></tbody>
+          </table>
+          <p id="records-best" class="records-best"></p>
+          <button id="reset-records-btn" class="link-btn" type="button">Resetear records</button>
         </div>
       </div>
     </div>
